@@ -1,88 +1,122 @@
-# Silver
+# Desktop AI
 
-A personal AI assistant that lives on your desktop — built for one user, fully owned by you. No SaaS, no accounts, no data leaving your machine except to the AI provider you choose.
+Desktop AI is a local-first desktop assistant built with Electron, React, and a Node.js server. It provides a chat interface with streaming AI responses, tool call visibility, and a workspace file-tree panel.
 
-Silver streams thoughts and responses in real time, supports tool use, and can be extended however you like. It is intentionally opinionated in design and intentionally minimal in dependencies.
+## Project Overview
 
----
+This project runs as a desktop app (Electron) or in browser development mode, with a client UI connected to a backend over WebSocket. The backend orchestrates an AI agent using LangGraph and Google Gemini.
 
-## What it is
+## Problem Statement
 
-Silver is a local-first AI chat interface. You run it on your own machine, point it at a Gemini API key, and have a private AI assistant with no intermediary. The architecture is simple by design — a React frontend, a Node server, and a WebSocket between them.
+Many AI chat tools are cloud-hosted and not tailored for local desktop workflows. Desktop AI addresses this by keeping the app local, exposing workspace-aware capabilities, and providing transparent streaming/tool feedback in the interface.
 
-**Current capabilities**
-- Real-time streaming responses with live "thinking" tokens (Gemini 2.5 Flash / Pro with extended thinking)
-- Thought chain visible as it happens, collapsible after completion
-- Tool call + result display in the UI
-- File tree view of your workspace
-- Electron desktop app or browser-based dev mode
+## Key Features
 
-**Planned / in progress**
-- Tool execution (web search, file read/write, shell) via the built-in tool registry
-- Persistent conversation history
-- Multiple providers (OpenAI, Claude, Ollama)
-- Voice input/output
-- Calendar, email, and local file integrations
+- Real-time token streaming from the agent to the UI
+- Thinking state and thought-stream event support in protocol
+- Tool call and tool result rendering in chat responses
+- Workspace file tree browsing from the side panel
+- WebSocket-based bidirectional messaging between client and server
+- Electron desktop runtime with Vite-powered frontend
 
----
+## Technologies Used
 
-## Architecture
+- Frontend: React 18, TypeScript, Vite, Tailwind CSS, Framer Motion
+- Desktop: Electron, electron-vite
+- Backend: Node.js, Express, WebSocket (ws), TypeScript
+- Agent/LLM: LangGraph, LangChain, Google Gemini integration
+- Validation/Utilities: Zod, glob, dotenv
 
+## System Architecture
+
+```mermaid
+flowchart LR
+	U[User] --> C[Desktop AI UI<br/>React + Electron Renderer]
+	C -->|WebSocket<br/>ws://localhost:3001/ws/agent| S[Node Server<br/>Express + ws]
+	C -->|HTTP GET /api/filetree| S
+	S --> A[LangGraph Agent]
+	A --> T[Registered Tools]
+	A --> G[Google Gemini Model]
+	S --> C
 ```
-silver/
-├── client/          # React + Vite + TailwindCSS frontend
-│   ├── src/
-│   │   ├── components/   # UI components (layout, chat, input)
-│   │   ├── hooks/        # useAgent, useAgentSocket
-│   │   ├── types/        # Shared TypeScript types
-│   │   └── lib/          # Utilities
-│   └── electron/         # Electron main + preload (desktop mode)
-├── server/          # Express + WebSocket backend
+
+### Runtime Components
+
+- Client UI sends user messages and renders streaming/timeline events
+- Server hosts REST endpoints and WebSocket agent channel
+- Agent graph executes model + tools and streams outputs back to client
+
+### WebSocket Protocol
+
+Client to server:
+- user:message
+
+Server to client:
+- agent:thinking
+- agent:thought
+- agent:token
+- agent:tool_call
+- agent:tool_result
+- agent:done
+- agent:error
+
+## Project Folder Structure
+
+```text
+.
+├── client/
+│   ├── electron/
+│   ├── public/
 │   └── src/
-│       ├── agent/        # Protocol types, LangGraph graph, tool registry
-│       ├── ws/           # WebSocket handler (agentSocket.ts)
-│       ├── routes/       # REST routes (health, file tree)
-│       └── services/     # AI provider wrappers
-└── electron-main/   # Legacy electron entry (see client/electron/)
+│       ├── components/
+│       │   ├── layout/
+│       │   └── ui/
+│       ├── hooks/
+│       ├── lib/
+│       └── types/
+├── electron-main/
+├── server/
+│   └── src/
+│       ├── agent/
+│       │   └── tools/
+│       └── ws/
+├── package.json
+└── README.md
 ```
 
-**Communication protocol** — a single persistent WebSocket at `ws://localhost:3001/ws/agent`. All chat goes through it. The event types are defined in `server/src/agent/protocol.ts`.
-
-| Direction | Event | Payload |
-|-----------|-------|---------|
-| Client → Server | `user:message` | `{ content: string }` |
-| Server → Client | `agent:thinking` | (typing indicator) |
-| Server → Client | `agent:thought` | `{ text: string }` |
-| Server → Client | `agent:token` | `{ text: string }` |
-| Server → Client | `agent:tool_call` | `{ name, input }` |
-| Server → Client | `agent:tool_result` | `{ name, output }` |
-| Server → Client | `agent:done` | — |
-| Server → Client | `agent:error` | `{ message: string }` |
-
----
-
-## Getting started
+## Installation And Setup
 
 ### Prerequisites
 
 - Node.js 20+
-- A [Google AI Studio](https://aistudio.google.com/) API key (Gemini)
+- npm
+- Google Gemini API key
 
-### Setup
+### Install Dependencies
 
 ```bash
-git clone https://github.com/RishiR123/silver.git
-cd silver
-
-# Install all dependencies
 npm run install:all
-
-# Configure the server
-cp server/.env.example server/.env
-# Edit server/.env and paste your GEMINI_API_KEY
 ```
 
-### Run in dev mode (browser)
+### Environment Setup
+
+Create a server environment file and add required values:
+
+```bash
+server/.env
+```
+
+Recommended variables:
+
+- GEMINI_API_KEY=your_key_here
+- GEMINI_MODEL_ID=gemini-3-flash-preview
+- PORT=3001
+- SILVER_WORKSPACE=path_to_workspace
+- SEARCH_API_KEY=optional_for_web_search_tool
+
+## How To Run The Application
+
+### Browser Development Mode
 
 ```bash
 npm run dev
@@ -91,65 +125,36 @@ npm run dev
 - Client: http://localhost:5173
 - Server: http://localhost:3001
 
-### Run as desktop app (Electron)
+### Electron Desktop Mode
 
 ```bash
 npm run electron:dev
 ```
 
----
+## Dependencies And Requirements
 
-## Configuration
+Workspace-level scripts:
 
-All server config lives in `server/.env`:
+- npm run install:all
+- npm run dev
+- npm run build
+- npm run electron:dev
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `GEMINI_API_KEY` | *(required)* | Your Google AI API key |
-| `GEMINI_MODEL_ID` | `gemini-2.5-flash-preview` | Model to use |
-| `PORT` | `3001` | Server port |
-| `SILVER_WORKSPACE` | `$HOME` | Root directory shown in the file tree |
+Core package groups:
 
----
+- Root: concurrently, wait-on
+- Client: react, react-dom, tailwindcss, framer-motion, electron-vite
+- Server: express, ws, @langchain/langgraph, @langchain/google-genai, zod
 
-## Extending Silver
+## Screenshots
 
-### Adding a tool
+UI screenshots are not currently included in this repository.
 
-Tools live in `server/src/agent/tools/`. The registry is in `server/src/agent/registry.ts`. Add a new file, register it, and wire it into the active socket handler in `server/src/ws/agentSocket.ts`.
+Available image assets:
 
-### Adding a provider
-
-The AI call is in `server/src/ws/agentSocket.ts`. Swap the `@google/genai` call for any other SDK — the WebSocket protocol is provider-agnostic.
-
-### Adding a UI component
-
-Client components follow the pattern in `client/src/components/`. Design tokens are CSS variables in `client/src/index.css`, extended in `client/tailwind.config.js`.
-
----
-
-## Design principles
-
-- **Black background, zinc palette** — readable, distraction-free
-- **Streaming first** — nothing waits for a complete response
-- **No abstractions until needed** — the tool registry exists but isn't forced on the model until it's useful
-- **Local first** — no analytics, no telemetry, no remote config
-
----
-
-## Contributing
-
-Silver is a personal project, but contributions are welcome if they stay true to the philosophy above.
-
-- Keep the WebSocket protocol typed (`protocol.ts`)
-- Don't add third-party services that require accounts
-- New tools should degrade gracefully when their dependencies aren't present
-- Match the existing dark design language
-
-Open an issue before a large PR.
-
----
+- client/logo.png
+- client/src/assets/logo.png
 
 ## License
 
-MIT — do whatever you want with it.
+MIT

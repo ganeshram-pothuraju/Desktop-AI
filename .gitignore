@@ -14,6 +14,13 @@ build/
 .env.local
 .env.*.local
 *.local
+**/.env
+**/.env.*
+!.env.example
+!.env*.example
+*.pem
+*.key
+*.crt
 
 # Logs
 *.log
@@ -36,3 +43,13 @@ Thumbs.db
 
 # Electron
 release/
+
+# Caches and coverage
+.cache/
+coverage/
+.nyc_output/
+
+# Python virtual environments
+.venv/
+venv/
+ENV/
